@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kasir Modern v2.3 - Aria Devitra</title>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root {
+  --primary:#007aff;--bg:#f6f8fc;--card:#fff;
+  --text:#222;--muted:#666;--danger:#e53e3e;
+}
+body.dark {--primary:#0a84ff;--bg:#111827;--card:#1f2937;--text:#e5e7eb;--muted:#9ca3af;}
+body {font-family:'Segoe UI',sans-serif;background:var(--bg);margin:0;padding:18px;color:var(--text);transition:all .4s ease;}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;}
+h1{font-size:22px;margin:0;color:var(--primary);animation:pulse 2s infinite;}
+.btn{border:0;border-radius:8px;padding:8px 12px;cursor:pointer;font-size:14px;transition:.3s;}
+.btn:hover{transform:scale(1.05);}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-outline{border:1px solid var(--primary);color:var(--primary);background:transparent}
+.btn-danger{background:var(--danger);color:#fff}
+.container{display:grid;grid-template-columns:1fr 400px;gap:14px;}
+.card{background:var(--card);padding:14px;border-radius:10px;box-shadow:0 3px 10px rgba(0,0,0,.05);transition:all .3s ease;}
+.products{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.product{border:1px solid #eee;border-radius:8px;padding:10px;text-align:center;cursor:pointer;transition:.3s;animation:fadeInUp .6s ease both;}
+.product:hover{transform:scale(1.05);box-shadow:0 4px 15px rgba(0,0,0,.1)}
+.product img{width:100%;height:100px;object-fit:cover;border-radius:6px}
+.product .name{font-weight:600;margin-top:6px}
+.product .price{font-weight:700;font-size:14px;color:var(--primary)}
+input,select{padding:8px;border-radius:8px;border:1px solid #ccc;width:100%;font-size:14px}
+input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 2px rgba(0,122,255,.2)}
+table{width:100%;border-collapse:collapse}
+th,td{padding:6px;border-bottom:1px solid #eee;font-size:13px;text-align:left}
+footer{text-align:center;margin-top:20px;color:var(--muted)}
+#themeToggle{font-size:20px;background:none;border:none;cursor:pointer;color:var(--primary)}
+.dashboard{display:flex;justify-content:space-around;margin-bottom:14px;flex-wrap:wrap;gap:10px;}
+.stat-box{background:var(--card);border-radius:10px;padding:10px 16px;box-shadow:0 2px 6px rgba(0,0,0,.1);min-width:150px;text-align:center;}
+.stat-title{color:var(--muted);font-size:13px;}
+.stat-value{font-size:18px;font-weight:bold;color:var(--primary);}
+.modal{
+  position:fixed;top:0;left:0;width:100%;height:100%;
+  background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;
+  animation:fadeIn .3s ease forwards;z-index:999;
+}
+.modal-content{
+  background:var(--card);padding:20px;border-radius:12px;width:340px;
+  box-shadow:0 5px 20px rgba(0,0,0,.2);animation:popUp .4s ease forwards;
+}
+.modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+.modal h2{margin:0;color:var(--primary);}
+.admin-bar{display:flex;align-items:center;gap:8px;background:var(--card);padding:10px 14px;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.05);margin-bottom:14px;}
+.admin-bar label{font-weight:600;color:var(--muted)}
+@keyframes fadeInUp{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+@keyframes pulse{0%,100%{transform:scale(1);}50%{transform:scale(1.05);}}
+@keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+@keyframes popUp{to{transform:scale(1);opacity:1;}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🧾 Kasir Modern v2.3</h1>
+  <div>
+    <button id="themeToggle">🌙</button>
+    <button class="btn btn-outline" id="btnExportPDF">📄 Laporan</button>
+  </div>
+</header>
+
+<div class="admin-bar">
+  <label>Nama Admin:</label>
+  <input type="text" id="adminName" placeholder="Masukkan nama admin..." value="Aria Devitra">
+</div>
+
+<div class="dashboard">
+  <div class="stat-box"><div class="stat-title">Total Penjualan</div><div class="stat-value" id="statTotal">Rp 0</div></div>
+  <div class="stat-box"><div class="stat-title">Transaksi Hari Ini</div><div class="stat-value" id="statTransaksi">0</div></div>
+  <div class="stat-box"><div class="stat-title">Produk Terlaris</div><div class="stat-value" id="statBest">-</div></div>
+</div>
+
+<div class="container">
+  <div>
+    <div class="card">
+      <div style="display:flex;gap:8px;margin-bottom:10px">
+        <input id="search" placeholder="Cari produk...">
+        <button class="btn btn-primary" id="btnAddProduct">+ Produk</button>
+      </div>
+      <div id="products" class="products"></div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h3>🛒 Keranjang</h3>
+      <table>
+        <thead><tr><th>Produk</th><th>Qty</th><th>Harga</th><th>Subtotal</th><th></th></tr></thead>
+        <tbody id="cartList"></tbody>
+      </table>
+      <div style="text-align:right;margin-top:8px;font-weight:bold">Total: <span id="grandTotal">Rp 0</span></div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <input type="number" id="payment" placeholder="Dibayar (Rp)">
+        <button class="btn btn-primary" id="btnCheckout">Checkout</button>
+      </div>
+      <div style="text-align:right;margin-top:6px">Kembalian: <span id="change">Rp 0</span></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="card">
+      <h3>📊 Grafik Penjualan</h3>
+      <canvas id="salesChart" height="180"></canvas>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h3>📘 Riwayat</h3>
+      <div id="historyList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Struk -->
+<div class="modal" id="modalReceipt">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2>Struk Transaksi</h2>
+      <button class="btn btn-danger" onclick="closeReceipt()">✖</button>
+    </div>
+    <pre id="receiptText" style="white-space:pre-wrap;font-family:monospace;font-size:12px;"></pre>
+    <div style="text-align:center;margin-top:10px">
+      <button class="btn btn-primary" onclick="printReceipt()">🖨 Cetak</button>
+      <button class="btn btn-outline" onclick="closeReceipt()">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<footer>© 2025 Kasir Modern — by Aria Devitra</footer>
+
+<script>
+const { jsPDF } = window.jspdf;
+let products=JSON.parse(localStorage.getItem('kasir_products_v8')||'[]');
+let history=JSON.parse(localStorage.getItem('kasir_history_v8')||'[]');
+let cart=[];
+let currentReceipt='';
+
+const el=id=>document.getElementById(id);
+const currency=x=>'Rp '+(x||0).toLocaleString('id-ID');
+function save(k,v){localStorage.setItem(k,JSON.stringify(v));}
+function uid(){return Math.random().toString(36).substr(2,9);}
+
+function formatNumberInput(input){let val=input.value.replace(/\D/g,'');if(!val)input.value='';else input.value=Number(val).toLocaleString('id-ID');}
+
+function renderProducts(f=''){
+  const list=products.filter(p=>p.name.toLowerCase().includes(f.toLowerCase()));
+  el('products').innerHTML=list.map(p=>`
+    <div class="product" onclick="addToCart('${p.id}')">
+      <img src="${p.image||'https://via.placeholder.com/150'}">
+      <div class="name">${p.name}</div>
+      <small>${p.code}</small>
+      <div class="price">${currency(p.price)}</div>
+    </div>`).join('')||'<div style="text-align:center;color:#888">Tidak ada produk</div>';
+}
+
+function addToCart(id){
+  const p=products.find(x=>x.id===id);if(!p)return;
+  const f=cart.find(c=>c.id===id);
+  if(f)f.qty++;else cart.push({...p,qty:1});
+  renderCart();
+}
+
+function renderCart(){
+  let total=0;
+  el('cartList').innerHTML=cart.map((c,i)=>{
+    const sub=c.qty*c.price;total+=sub;
+    return `<tr>
+      <td>${c.name}</td>
+      <td><input type="number" min="1" value="${c.qty}" onchange="updateQty(${i},this.value)" style="width:50px"></td>
+      <td>${currency(c.price)}</td>
+      <td>${currency(sub)}</td>
+      <td><button class="btn btn-danger" onclick="removeCart(${i})">X</button></td>
+    </tr>`;
+  }).join('');
+  el('grandTotal').textContent=currency(total);
+  const pay=Number(el('payment').value.replace(/\D/g,''))||0;
+  el('change').textContent=currency(pay-total);
+}
+
+el('payment').addEventListener('input',()=>{formatNumberInput(el('payment'));renderCart();});
+function updateQty(i,v){cart[i].qty=Number(v);renderCart();}
+function removeCart(i){cart.splice(i,1);renderCart();}
+
+// === Checkout ===
+el('btnCheckout').onclick=()=>{
+  if(!cart.length)return Swal.fire('Keranjang kosong','Tambahkan produk terlebih dahulu!','warning');
+  const total=cart.reduce((a,b)=>a+b.price*b.qty,0);
+  const pay=Number(el('payment').value.replace(/\D/g,''))||0;
+  if(pay<total)return Swal.fire('Uang kurang','Periksa kembali jumlah pembayaran.','error');
+  
+  const d={id:uid(),date:new Date().toLocaleString('id-ID'),admin:el('adminName').value||'-',items:cart,total,paid:pay,change:pay-total};
+  history.unshift(d);save('kasir_history_v8',history);
+  currentReceipt=buildReceipt(d);
+
+  el('receiptText').textContent=currentReceipt;
+  el('modalReceipt').style.display='flex';
+
+  cart=[];el('payment').value='';renderCart();renderHistory();updateDashboard();updateChart();
+};
+
+function buildReceipt(d){
+  let items='';
+  d.items.forEach(i=>items+=`${i.name.padEnd(15)} ${i.qty}x${i.price.toLocaleString('id-ID')}\n`);
+  return `🏪 PROPERTY RICHIE
+Admin: ${d.admin}
+Tanggal: ${d.date}
+--------------------------------
+${items}--------------------------------
+TOTAL: ${currency(d.total)}
+DIBAYAR: ${currency(d.paid)}
+KEMBALIAN: ${currency(d.change)}
+--------------------------------
+Terima kasih telah berbelanja!
+www.propertyrichie.com`;
+}
+
+function printReceipt(){
+  const w=window.open();
+  w.document.write(`<pre style="font-family:monospace">${currentReceipt}</pre>`);
+  w.print();w.close();
+}
+function closeReceipt(){el('modalReceipt').style.display='none';}
+
+// === Riwayat ===
+function renderHistory(){
+  el('historyList').innerHTML=history.map(h=>`
+  <div style="border-bottom:1px solid #eee;padding:6px 0">
+    ${h.date}<br><b>${currency(h.total)}</b> — ${h.items.length} item
+  </div>`).join('')||'<div>Belum ada transaksi</div>';
+}
+
+// === Dashboard & Chart ===
+function updateDashboard(){
+  const total=history.reduce((a,b)=>a+b.total,0);
+  el('statTotal').textContent=currency(total);
+  el('statTransaksi').textContent=history.length;
+  let freq={};history.forEach(h=>h.items.forEach(i=>freq[i.name]=(freq[i.name]||0)+i.qty));
+  const best=Object.entries(freq).sort((a,b)=>b[1]-a[1])[0];
+  el('statBest').textContent=best?best[0]:'-';
+}
+let chart;
+function initChart(){
+  const ctx=document.getElementById('salesChart');
+  chart=new Chart(ctx,{type:'line',data:{labels:[],datasets:[{label:'Penjualan Bulanan',data:[],borderColor:'#007aff',fill:false}]},options:{scales:{y:{beginAtZero:true}}}});
+}
+function updateChart(){
+  const months={};history.forEach(h=>{
+    const m=h.date.split('/')[1]||new Date(h.date).getMonth()+1;
+    months[m]=(months[m]||0)+h.total;
+  });
+  chart.data.labels=Object.keys(months).map(m=>'Bulan '+m);
+  chart.data.datasets[0].data=Object.values(months);
+  chart.update();
+}
+el('themeToggle').onclick=()=>{document.body.classList.toggle('dark');el('themeToggle').textContent=document.body.classList.contains('dark')?'☀️':'🌙';};
+el('search').oninput=()=>renderProducts(el('search').value);
+renderProducts();renderHistory();initChart();updateDashboard();updateChart();
+</script>
+
+</body>
+</html>
